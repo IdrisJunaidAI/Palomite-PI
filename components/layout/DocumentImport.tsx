@@ -2,11 +2,11 @@
 import {useEffect,useState} from 'react';
 import {Upload,FileText,CheckCircle2,Plus,ArrowLeft} from 'lucide-react';
 import {Button} from '@/components/ui/button';
-import source from '@/lib/source-data.json';
+import type ReferenceData from '@/lib/source-data.json';
 import {proposeRecords,type Draft,type TextPage} from '@/lib/import/match';
 import styles from './DocumentImport.module.css';
 type Saved={id:string;filename:string;created_at:string;record_count:number};
-export default function DocumentImport({onSynced}:{onSynced:()=>void}){
+export default function DocumentImport({source,onSynced}:{source:typeof ReferenceData;onSynced:()=>void}){
  const [file,setFile]=useState<File|null>(null),[pages,setPages]=useState<TextPage[]>([]),[rows,setRows]=useState<Draft[]>([]),[busy,setBusy]=useState(false),[progress,setProgress]=useState(''),[error,setError]=useState(''),[success,setSuccess]=useState(''),[documents,setDocuments]=useState<Saved[]>([]);
  async function history(){try{const r=await fetch('/api/layout-documents');const j=await r.json() as {error?:string;documents:Saved[]};if(!r.ok)throw new Error(j.error);setDocuments(j.documents);}catch(e){setError(e instanceof Error?e.message:'Could not load documents');}}
  useEffect(()=>{void history()},[]);
@@ -20,7 +20,7 @@ export default function DocumentImport({onSynced}:{onSynced:()=>void}){
  const selected=rows.filter(r=>r.selected);const valid=selected.length>0&&selected.every(r=>r.ref&&r.title.trim().length>=2&&Number.isFinite(r.amount)&&r.amount>=0);
  async function sync(){
   if(!file||!valid)return;setBusy(true);setError('');setProgress('Saving source document and room records');
-  try{const form=new FormData();form.set('file',file);form.set('payload',JSON.stringify({rows:selected.map(({selected,...r})=>r),text:pages.map(p=>`Page ${p.page}\n${p.text}`).join('\n\n').slice(0,200000)}));const response=await fetch('/api/layout-documents',{method:'POST',body:form});const j=await response.json() as {error?:string;count:number};if(!response.ok)throw new Error(j.error);setSuccess(`${j.count} records synced to Palomita Layout. Your room activity and totals are updated.`);setFile(null);setPages([]);setRows([]);onSynced();await history();}
+  try{const form=new FormData();form.set('file',file);form.set('payload',JSON.stringify({rows:selected.map(({selected,...r})=>r),text:pages.map(p=>`Page ${p.page}\n${p.text}`).join('\n\n').slice(0,200000)}));const response=await fetch('/api/layout-documents',{method:'POST',headers:{'x-palomite-request':'workspace'},body:form});const j=await response.json() as {error?:string;count:number};if(!response.ok)throw new Error(j.error);setSuccess(`${j.count} records synced to Palomita Layout. Your room activity and totals are updated.`);setFile(null);setPages([]);setRows([]);onSynced();await history();}
   catch(e){setError(e instanceof Error?e.message:'Could not sync document');}finally{setBusy(false);setProgress('');}
  }
  return <section className={styles.container}>

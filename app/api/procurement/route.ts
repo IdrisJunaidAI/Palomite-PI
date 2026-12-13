@@ -1,6 +1,8 @@
+import {guardWrite} from '@/lib/request-security';
 import {env} from 'cloudflare:workers';
 import {headers} from 'next/headers';
-import {procurementPayload} from '@/lib/procurement/validation';
+import source from '@/lib/source-data.json';
+import {makeProcurementPayload} from '@/lib/procurement/validation';
 async function actor(){return (await headers()).get('oai-authenticated-user-id')}
 const hash=async(s:ArrayBuffer|string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',typeof s==='string'?new TextEncoder().encode(s):s)),v=>v.toString(16).padStart(2,'0')).join('');
 export async function GET(request:Request){
@@ -12,11 +14,13 @@ export async function GET(request:Request){
  }catch{return Response.json({error:'Could not load procurement records'},{status:503});}
 }
 export async function POST(request:Request){
+ const denied=guardWrite(request);if(denied)return denied;
+
  const user=await actor();if(!user)return Response.json({error:'Sign in required'},{status:401});
  if(Number(request.headers.get('content-length')||0)>22*1024*1024)return Response.json({error:'File exceeds 20 MB'},{status:413});
  try{const form=await request.formData(),file=form.get('file');if(!(file instanceof File)||!file.size||file.size>20*1024*1024)return Response.json({error:'Choose a file up to 20 MB'},{status:400});
  let input;try{input=JSON.parse(String(form.get('payload')))}catch{return Response.json({error:'Invalid document data'},{status:400})}
- const parsed=procurementPayload.safeParse(input);if(!parsed.success)return Response.json({error:parsed.error.issues[0]?.message||'Check required fields'},{status:400});const d=parsed.data;
+ const parsed=makeProcurementPayload(source.layout).safeParse(input);if(!parsed.success)return Response.json({error:parsed.error.issues[0]?.message||'Check required fields'},{status:400});const d=parsed.data;
  const bytes=await file.arrayBuffer(),b=new Uint8Array(bytes);const mime=new TextDecoder().decode(b.slice(0,5))==='%PDF-'?'application/pdf':b[0]===137&&b[1]===80&&b[2]===78&&b[3]===71?'image/png':b[0]===255&&b[1]===216&&b[2]===255?'image/jpeg':null;if(!mime)return Response.json({error:'Choose a PDF, PNG or JPEG'},{status:400});
  if(!env.DB||!env.BUCKET)throw Error();
  const digest=await hash(bytes);const businessKey=await hash(JSON.stringify([user,d.entity,d.type,d.vendor.toLowerCase().replace(/\s+/g,' '),d.reference.toLowerCase()]));const id=await hash(JSON.stringify([user,d.entity,digest]));
@@ -27,6 +31,8 @@ export async function POST(request:Request){
  }catch{return Response.json({error:'Document could not be saved. Please retry.'},{status:503});}
 }
 export async function PATCH(request:Request){
+ const denied=guardWrite(request);if(denied)return denied;
+
  const user=await actor();if(!user)return Response.json({error:'Sign in required'},{status:401});
  const data=await request.json().catch(()=>null) as {id?:string;action?:string}|null;if(!data?.id||data.action!=='approve')return Response.json({error:'Invalid approval request'},{status:400});
  try{if(!env.DB)throw Error();const result=await env.DB.prepare("UPDATE procurement_documents SET status='Approved',approved_at=? WHERE id=? AND actor=? AND ((type='order' AND status='Draft') OR (type='quotation' AND status='Recorded'))").bind(new Date().toISOString(),data.id,user).run();if(!result.meta.changes)return Response.json({error:'Document is unavailable for approval'},{status:409});return Response.json({ok:true});}catch{return Response.json({error:'Could not approve order'},{status:503});}
