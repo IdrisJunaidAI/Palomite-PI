@@ -1,0 +1,30 @@
+.box{min-width:0;padding:clamp(16px,2vw,28px);background:white;border:1px solid #d7e4e3;border-radius:22px;box-shadow:0 12px 36px #1538490c;margin:0 0 24px;color:#173449;font-size:1rem}
+.box header,.box nav,.filters,.box footer,.rows button,.box label{display:flex;align-items:center;gap:10px}
+.box header,.rows button,.box footer{justify-content:space-between}
+.box h2{font-size:1.35rem;letter-spacing:-.04em;font-weight:650;margin:0}
+.box select{font-size:1rem;color:#16655e;font-weight:600;margin-top:6px;max-width:100%;padding:4px 26px 4px 0;cursor:pointer}
+.box button,.box a{cursor:pointer;transition:background .18s,color .18s}
+.box header button,.filters button{padding:11px;border-radius:12px;background:#eff5f4}
+.box nav,.filters,.box footer{flex-wrap:wrap}
+.box nav{margin:18px 0}
+.box nav a,.notice a{display:inline-flex;align-items:center;gap:8px;padding:12px 15px;border-radius:11px;color:#184a50;background:#e7f2ef;font-weight:600;font-size:.9rem}
+.box nav a:first-child,.notice a,.filters button[aria-pressed=true]{background:#163e50;color:white}
+.box nav a:hover,.filters button:hover,.box header button:hover,.notice a:hover{background:#166b66;color:white}
+.filters{gap:5px}
+.filters button{font-size:.875rem;padding:10px}
+.filters b{margin-left:4px}
+.box label{margin-top:16px;border:1px solid #d1dede;border-radius:12px;padding:10px 14px}
+.box input{width:100%;min-width:0}
+.rows{max-height:390px;overflow:auto}
+.rows article{border-bottom:1px solid #dfebea}
+.rows button{width:100%;text-align:left;padding:14px 5px;overflow-wrap:anywhere}
+.rows button:hover,.rows button[aria-expanded=true]{background:#f2f8f7}
+.rows span:last-child{text-align:right}
+.rows small{display:block;color:#476571;font-size:.875rem;margin-top:4px}
+.rows small[data-late=true]{color:#a13c27;font-weight:bold}
+.box footer{padding:10px 5px 16px}
+.box footer a,.box p button{font-size:.9rem;text-decoration:underline;color:#12665d}
+.box p{color:#4b6574;line-height:1.55;margin:16px 0 0}
+.notice{border-top:1px solid #dde7e7;padding-top:20px}
+.notice p{margin:10px 0 16px}
+@media(max-width:600px){.box nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}.box nav a{padding:12px 8px;justify-content:center;font-size:.875rem}.box nav a:last-child{grid-column:1/-1}.filters{display:grid;grid-template-columns:1fr 1fr}.rows button{font-size:.9rem}}

@@ -9,3 +9,18 @@
 
 .sourceDocumentLink{display:block;font-size:11px;color:#397277;text-decoration:underline;margin-top:5px}
 .procTable{width:100%;border-collapse:collapse;background:white;margin:20px 0;font-size:13px}.procTable th,.procTable td{padding:14px;text-align:left;border-bottom:1px solid #dce4e4;vertical-align:top;min-width:110px}.procTable th{background:#edf3f1;color:#264b5b}.procTable a{color:#216b71;text-decoration:underline}.procTable small{display:block;color:#607884;margin-top:5px}.procTable button{display:block;margin-top:10px}.procTable td:first-child{min-width:200px}
+
+.heading{flex-wrap:wrap}
+.heading>div:first-child{margin-right:auto}
+.entityTabs{flex-wrap:wrap;gap:4px;border:0;margin:22px 0}
+.entityTabs button{padding:11px 13px;border:1px solid transparent;border-radius:10px;transition:background .18s}
+.entityTabs button:hover{background:#e3eeec}
+.entityTabs button.selected{background:#163e50;color:white;border-color:#163e50}
+.piLogin{min-height:100dvh;display:grid;place-items:center;background:radial-gradient(ellipse at top left,#205e67,#12293f 70%);padding:22px}
+.piLogin section{background:white;border-radius:24px;padding:clamp(24px,5vw,54px);max-width:480px;display:grid;gap:20px}
+.piLogin h1{font:2.15rem/1.1 Georgia,serif}
+.piLogin p{font-size:1rem;color:#456071}
+.piLogin section>a:last-child{color:#23615f;text-align:center;text-decoration:underline}
+article[data-focus=true]{outline:2px solid #19756c;outline-offset:-2px}
+#pickup-editor{scroll-margin:20px}
+@media(max-width:760px){.heading>div:first-child{flex-basis:100%}.heading{gap:9px}.heading button{min-height:44px}.entityTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.entityTabs button{background:white;border-color:#dce4e4;padding:11px 4px;white-space:normal;min-height:44px}.projectNav{min-height:44px}.rail{white-space:normal;overflow:visible}.heading h1{font-size:2rem}}

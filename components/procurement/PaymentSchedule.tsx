@@ -8,33 +8,41 @@ type Entry={id:string;version:number;entity:string;document_id:string;amount:num
 type Form={id:string;version:number;entity:string;documentId:string;amount:string;date:string;startTime:string;endTime:string;timeZone:string;location:string;contact:string;checkNumber:string;recipient:string;notes:string;status:string};
 const money=(n:number,c:string)=>new Intl.NumberFormat('en-US',{style:'currency',currency:c}).format(n);
 export default function PaymentSchedule({entity,documents,onAddDocument}:{entity:string;documents:Doc[];onAddDocument:()=>void}){
+ const [focus]=useState(()=>typeof window==='undefined'?'':new URLSearchParams(window.location.search).get('focus'));
  const [rows,setRows]=useState<Entry[]>([]),[form,setForm]=useState<Form|null>(null),[error,setError]=useState(''),[success,setSuccess]=useState(''),[busy,setBusy]=useState(false),[filter,setFilter]=useState('Active'),[confirmed,setConfirmed]=useState(false),[loading,setLoading]=useState(true);
  const eligible=documents.filter(d=>d.status==='Approved'&&['quotation','order'].includes(d.type));
- async function load(){const r=await fetch(`/api/vendor-schedules?entity=${entity}`);const j=await r.json() as {error?:string;schedules:Entry[]};if(!r.ok)throw Error(j.error);setRows(j.schedules);}
+ async function load(){const r=await fetch(`/api/vendor-schedules?entity=${entity}`);const j=await r.json() as {error?:string;schedules:Entry[]};if(!r.ok)throw Error(j.error);setRows(j.schedules);
+ if(loading&&focus){
+   const target=j.schedules.find(row=>row.id===focus);
+   if(target&&transitions[target.status]?.length)edit(target);
+ }}
  useEffect(()=>{void load().catch(e=>setError(e.message)).finally(()=>setLoading(false))},[entity]);
  function start(doc?:Doc){setConfirmed(false);setError('');setSuccess('');setForm({id:crypto.randomUUID(),version:0,entity,documentId:doc?.id||'',amount:doc?String(Math.max(0,doc.total-rows.filter(r=>r.document_id===doc.id&&r.status!=='Cancelled').reduce((s,r)=>s+r.amount,0))):'',date:'',startTime:'09:00',endTime:'12:00',timeZone:'America/Chicago',location:'',contact:'',checkNumber:'',recipient:'',notes:'',status:'Scheduled'});}
  function edit(r:Entry){setConfirmed(false);setError('');setForm({id:r.id,version:r.version,entity,documentId:r.document_id,amount:String(r.amount),date:r.date,startTime:r.start_time,endTime:r.end_time,timeZone:r.time_zone,location:r.location,contact:r.contact,checkNumber:r.check_number,recipient:r.recipient,notes:r.notes,status:r.status});}
  function patch(p:Partial<Form>){setForm(f=>f?{...f,...p}:f);setConfirmed(false)}
  async function save(e:React.FormEvent){e.preventDefault();if(!form)return;setBusy(true);setError('');try{const r=await fetch('/api/vendor-schedules',{method:'POST',headers:{'x-palomite-request':'workspace','Content-Type':'application/json'},body:JSON.stringify({...form,amount:Number(form.amount)})});const j=await r.json() as {error?:string};if(!r.ok)throw Error(j.error);setForm(null);await load();setSuccess('Pickup schedule saved. No payment has been executed or posted to the expense ledger.');}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
+ useEffect(()=>{
+   if(form?.id)document.getElementById('pickup-editor')?.scrollIntoView({block:'start'});
+ },[form?.id,loading]);
  const overdue=(r:Entry)=>['Scheduled','Ready'].includes(r.status)&&Date.parse(r.end_utc)<Date.now();
  const shown=rows.filter(r=>filter==='All'||filter==='Overdue'?filter==='All'||overdue(r):filter==='Active'?['Scheduled','Ready'].includes(r.status):r.status===filter);
  const selected=documents.find(d=>d.id===form?.documentId);
  const original=rows.find(r=>r.id===form?.id);
  if(loading)return <p role="status">Loading pickup appointments…</p>;
- if(error&&!rows.length)return <section className={styles.review}><p role="alert">{error}</p><Button onClick={()=>{setLoading(true);setError('');void load().catch(e=>setError(e.message)).finally(()=>setLoading(false))}}>Retry loading schedule</Button></section>;
+ if(error&&!rows.length&&!form)return <section className={styles.review}><p role="alert">{error}</p><Button onClick={()=>{setLoading(true);setError('');void load().catch(e=>setError(e.message)).finally(()=>setLoading(false))}}>Retry loading schedule</Button></section>;
  return <section className={styles.container}><div className={styles.intro}><div><span className={styles.eyebrow}>VENDOR PAYMENTS</span><h2>Vendor payments</h2><p>Set an agreed collection window, mark the check ready, and record collection. All times use the selected pickup location time zone.</p></div></div>
  <p className={styles.note}>A quotation is an estimate. Confirm the agreed payable amount before scheduling. This register tracks check collection only; it does not issue checks, transfer money, confirm bank clearance or send vendor notifications. Avoid scheduling the same obligation again against its invoice.</p>
  {error&&<p role="alert" className={styles.error}>{error}</p>}{success&&<p role="status" className={styles.success}>{success}</p>}
  <div className="kpis">{[['Upcoming / active',rows.filter(r=>['Scheduled','Ready'].includes(r.status)&&!overdue(r)).length],['Ready for collection',rows.filter(r=>r.status==='Ready').length],['Pickup window missed',rows.filter(overdue).length],['Collected',rows.filter(r=>r.status==='Collected').length]].map(([k,v])=><article className="kpi" key={k}><span>{k}</span><strong>{v}</strong></article>)}</div>
  <div className={styles.actions}>{eligible.length?<Button disabled={busy} onClick={()=>start()}>Schedule check pickup</Button>:<Button onClick={onAddDocument}>Review source documents</Button>}<label>Show <select value={filter} onChange={e=>setFilter(e.target.value)}>{['Active','Overdue','Collected','Cancelled','All'].map(v=><option key={v}>{v}</option>)}</select></label></div>
  {!eligible.length&&<p className={styles.note}>Start with a vendor document. Approve the agreed quotation or order, then return here to authorize an installment.</p>}
- {eligible.length>0&&<details className={styles.review} open><summary>Approved commitments and available balances</summary>{eligible.map(d=>{
+ {eligible.length>0&&<details className={styles.review} open={!form}><summary>Approved commitments and available balances</summary>{eligible.map(d=>{
    const entries=rows.filter(r=>r.document_id===d.id);
    const cents=(status:string[])=>entries.filter(r=>status.includes(r.status)).reduce((sum,r)=>sum+Math.round(r.amount*100),0);
    const reserved=cents(['Scheduled','Ready']),collected=cents(['Collected']);
    return <article key={d.id} className={styles.row}><h3>{d.vendor} · {d.reference}</h3><p>Approved {money(d.total,d.currency)} · Awaiting collection {money(reserved/100,d.currency)} · Collected {money(collected/100,d.currency)}</p><strong>Available {money((Math.round(d.total*100)-reserved-collected)/100,d.currency)}</strong><div><a href={`/api/procurement?id=${d.id}`} download>View approved source</a></div>{Math.round(d.total*100)>reserved+collected&&<Button onClick={()=>start(d)}>Schedule installment</Button>}</article>
  })}</details>}
- {form&&<form className={styles.review} onSubmit={save}><h3>{form.version?'Update pickup':'New pickup appointment'}</h3><div className={styles.fields}>
+ {form&&<form id="pickup-editor" className={styles.review} onSubmit={save}><h3>{form.version?'Update pickup':'New pickup appointment'}</h3><div className={styles.fields}>
  <label className={styles.wide}>Vendor document<select required disabled={form.version>0} value={form.documentId} onChange={e=>{const d=eligible.find(d=>d.id===e.target.value);patch({documentId:e.target.value,amount:d?String(Math.max(0,d.total-rows.filter(r=>r.document_id===d.id&&r.status!=='Cancelled').reduce((s,r)=>s+r.amount,0))):''})}}><option value="">Choose vendor and reference</option>{(form.version ? documents.filter(d=>d.id===form.documentId) : eligible).map(d=><option key={d.id} value={d.id}>{d.vendor} · {d.reference} · {d.type} · {money(d.total,d.currency)}</option>)}</select></label>
  <label>Check amount {selected?.currency}<input required disabled={form.version>0} type="number" min="0.01" step="0.01" value={form.amount} onChange={e=>patch({amount:e.target.value})}/></label>
  <label>Pickup date<input required type="date" value={form.date} onChange={e=>patch({date:e.target.value})}/></label><label>Pickup time zone<select value={form.timeZone} onChange={e=>patch({timeZone:e.target.value})}>{zones.map(z=><option key={z}>{z}</option>)}</select></label>
